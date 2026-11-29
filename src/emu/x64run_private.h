@@ -3,6 +3,7 @@
 #define __X86RUN_PRIVATE_H_
 
 #include <fenv.h>
+#include <math.h>
 #include <stdint.h>
 #include "regs.h"
 #include "x64emu_private.h"
@@ -60,6 +61,11 @@ static inline void mxcsr_raise_invalid(x64emu_t* emu)
     box64_feraise_invalid();
 }
 
+static inline void mxcsr_raise_precision(x64emu_t* emu)
+{
+    emu->mxcsr.f.MXCSR_PE = 1;
+}
+
 /* Apply guest MXCSR rounding mode and return the previous host mode. */
 static inline int mxcsr_setround(x64emu_t* emu)
 {
@@ -83,6 +89,25 @@ static inline int mxcsr_setround(x64emu_t* emu)
     }
     fesetround(rounding_direction);
     return oldround;
+}
+
+static inline int32_t mxcsr_cvt_float_to_int32(x64emu_t* emu, float value, int truncate)
+{
+    float rounded;
+    if(truncate) {
+        rounded = truncf(value);
+    } else {
+        int oldround = mxcsr_setround(emu);
+        rounded = nearbyintf(value);
+        fesetround(oldround);
+    }
+    if(!isfinite(rounded) || rounded < -0x1p31f || rounded >= 0x1p31f) {
+        mxcsr_raise_invalid(emu);
+        return INT32_MIN;
+    }
+    if(rounded != value)
+        mxcsr_raise_precision(emu);
+    return (int32_t)rounded;
 }
 
 static inline int FillVEXFromEVEX(vex_t* vex, rex_t rex, uint8_t p0, uint8_t p1, uint8_t p2)

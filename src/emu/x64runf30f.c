@@ -312,18 +312,8 @@ uintptr_t RunF30F(x64emu_t *emu, rex_t rex, uintptr_t addr, int* step)
         nextop = F8;
         GETEX(0);
         GETGX;
-        for(int i=0; i<4; ++i) {
-            if(isnan(EX->f[i]))
-                tmp64s = INT32_MIN;
-            else
-                tmp64s = EX->f[i];
-            if (tmp64s==(int32_t)tmp64s) {
-                GX->sd[i] = (int32_t)tmp64s;
-            } else {
-                mxcsr_raise_invalid(emu);
-                GX->sd[i] = INT32_MIN;
-            }
-        }
+        for(int i=0; i<4; ++i)
+            GX->sd[i] = mxcsr_cvt_float_to_int32(emu, EX->f[i], 1);
         break;
     case 0x5C:  /* SUBSS Gx, Ex */
         nextop = F8;

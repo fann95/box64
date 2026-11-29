@@ -346,6 +346,9 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             d0 = fpu_get_scratch(dyn, ninst);
             if(!BOX64ENV(dynarec_fastround)) {
                 MRS_fpsr(x5);
+                BFCw(x5, FPSR_IXC, 1);   // reset IXC bit
+                BFCw(x5, FPSR_IOC, 1);
+                MSR_fpsr(x5);
                 ORRw_mask(x4, xZR, 1, 0);    //0x80000000
             }
             for(int l=0; l<1+vex.l; ++l) {
@@ -367,12 +370,17 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                                 VFCVTZSs(d0, v1);
                             }
                             MRS_fpsr(x5);   // get back FPSR to check the IOC bit
+                            emit_mxcsr_raise_invalid_fpsr(x5, x2);
                             TBZ(x5, FPSR_IOC, 4+4);
                             VMOVQSfrom(d0, 0, x4);
                             VMOVeS(v0, i, d0, 0);
                         }
                     }
                 }
+            }
+            if(!BOX64ENV(dynarec_fastround)) {
+                MRS_fpsr(x1);
+                emit_mxcsr_raise_conversion_fpsr(x1, x2);
             }
             if(!vex.l) YMM0(gd);
             break;

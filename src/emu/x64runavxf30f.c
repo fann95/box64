@@ -323,32 +323,12 @@ uintptr_t RunAVX_F30F(x64emu_t *emu, vex_t vex, uintptr_t addr, int *step)
             GETEX(0);
             GETGX;
             GETGY;
-            for(int i=0; i<4; ++i) {
-                if(isnan(EX->f[i]))
-                    tmp64s = INT32_MIN;
-                else
-                    tmp64s = EX->f[i];
-                if (tmp64s==(int32_t)tmp64s) {
-                    GX->sd[i] = (int32_t)tmp64s;
-                } else {
-                    mxcsr_raise_invalid(emu);
-                    GX->sd[i] = INT32_MIN;
-                }
-            }
+            for(int i=0; i<4; ++i)
+                GX->sd[i] = mxcsr_cvt_float_to_int32(emu, EX->f[i], 1);
             if(vex.l) {
                 GETEY;
-                for(int i=0; i<4; ++i) {
-                    if(isnan(EY->f[i]))
-                        tmp64s = INT32_MIN;
-                    else
-                        tmp64s = EY->f[i];
-                    if (tmp64s==(int32_t)tmp64s) {
-                        GY->sd[i] = (int32_t)tmp64s;
-                    } else {
-                        mxcsr_raise_invalid(emu);
-                        GY->sd[i] = INT32_MIN;
-                    }
-                }
+                for(int i=0; i<4; ++i)
+                    GY->sd[i] = mxcsr_cvt_float_to_int32(emu, EY->f[i], 1);
             } else
                 GY->u128 = 0;
             break;

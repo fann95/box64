@@ -438,66 +438,12 @@ uintptr_t RunAVX_660F(x64emu_t *emu, vex_t vex, uintptr_t addr, int *step)
             GETEX(0);
             GETGX;
             GETGY;
-            for(int i=0; i<4; ++i) {
-                if(isnan(EX->f[i]))
-                    tmp64s = INT32_MIN;
-                else
-                    switch(emu->mxcsr.f.MXCSR_RC) {
-                        case ROUND_Nearest: {
-                            int round = fegetround();
-                            fesetround(FE_TONEAREST);
-                            tmp64s = nearbyintf(EX->f[i]);
-                            fesetround(round);
-                            break;
-                        }
-                        case ROUND_Down:
-                            tmp64s = floorf(EX->f[i]);
-                            break;
-                        case ROUND_Up:
-                            tmp64s = ceilf(EX->f[i]);
-                            break;
-                        case ROUND_Chop:
-                            tmp64s = EX->f[i];
-                            break;
-                    }
-                if (tmp64s==(int32_t)tmp64s) {
-                    GX->sd[i] = (int32_t)tmp64s;
-                } else {
-                    mxcsr_raise_invalid(emu);
-                    GX->sd[i] = INT32_MIN;
-                }
-            }
+            for(int i=0; i<4; ++i)
+                GX->sd[i] = mxcsr_cvt_float_to_int32(emu, EX->f[i], 0);
             if(vex.l) {
                 GETEY;
-                for(int i=0; i<4; ++i) {
-                    if(isnan(EY->f[i]))
-                        tmp64s = INT32_MIN;
-                    else
-                        switch(emu->mxcsr.f.MXCSR_RC) {
-                            case ROUND_Nearest: {
-                                int round = fegetround();
-                                fesetround(FE_TONEAREST);
-                                tmp64s = nearbyintf(EY->f[i]);
-                                fesetround(round);
-                                break;
-                            }
-                            case ROUND_Down:
-                                tmp64s = floorf(EY->f[i]);
-                                break;
-                            case ROUND_Up:
-                                tmp64s = ceilf(EY->f[i]);
-                                break;
-                            case ROUND_Chop:
-                                tmp64s = EY->f[i];
-                                break;
-                        }
-                    if (tmp64s==(int32_t)tmp64s) {
-                        GY->sd[i] = (int32_t)tmp64s;
-                    } else {
-                        mxcsr_raise_invalid(emu);
-                        GY->sd[i] = INT32_MIN;
-                    }
-                }
+                for(int i=0; i<4; ++i)
+                    GY->sd[i] = mxcsr_cvt_float_to_int32(emu, EY->f[i], 0);
             } else
                 GY->u128 = 0;
             break;

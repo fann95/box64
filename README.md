@@ -45,6 +45,16 @@ Box64 also offers environment variables and rcfile to control its behavior. For 
 
 ---
 
+## Local upstream backports (2026-11-28)
+
+This checkout includes selected changes reviewed through upstream [`21cf1b4f9`](https://github.com/ptitSeb/box64/commit/21cf1b4f98c5f0975b191bb2dea8e0961db2d46f): ARM64 and interpreter instruction correctness, signal contexts, Box32 TLS and thread outputs, ELF pre-initializers, and OpenMP, Zstd and Vulkan wrappers. It is not a full merge of upstream main. The existing GB10 fixes remain in place.
+
+AI-assisted review added corrections for packed conversion exceptions and aliased registers, zero-count RORX, Vulkan return values and overlay path storage, Box32 syscall errors and interpreter exit, and signal-mask restoration when resuming a JIT block. Focused guest tests are in `tests/simd_conversion_flags.py`, `tests/box32_thread_signal_abi.py`, and `tests/upstream_backport_abi.py`. Conversion fallback paths can be checked with `--engine dynarec --nohostext frintts`.
+
+Validation does not establish that CS2 audio glitches are resolved. The extended atomic test also still exposes failures for some operations crossing a 16-byte boundary; representative failures reproduce with the previously installed build. The `--within16` test is explicitly narrower and must not be reported as full atomic coverage.
+
+---
+
 ## Version History
 
 See the [Changelog](docs/CHANGELOG.md) for version updates.
@@ -95,29 +105,31 @@ See [Steam Documentation](docs/STEAM.md).
 
 #### Steam Overlay on NVIDIA GB10
 
-On our GB10 setup, CS2 still loaded `gameoverlayrenderer.so` with the Steam Overlay switch turned off in the game's settings. Its input-event queue filled up and caused repeated waits and a sustained FPS drop. The launch helpers in this fork remove only `gameoverlayrenderer.so` from `LD_PRELOAD` and `BOX64_LD_PRELOAD` before starting the game, preserving other preloaded libraries and game arguments.
+On our GB10 setup, CS2 still loaded `gameoverlayrenderer.so` with the Steam Overlay switch turned off in the game's settings. Its input-event queue filled up and caused repeated waits and a sustained FPS drop.
 
-**`install_steam.sh` does not install these helpers or configure game launch options.** After installing Steam and this fork of Box64, configure each game below in **Properties > General > Launch Options**. Keep Steam Overlay disabled in the game's settings as well.
+**`install_steam.sh` does not configure per-game launch options.** After installing Steam and this fork of Box64, configure each game below in **Properties > General > Launch Options**. Keep Steam Overlay disabled in the game's settings as well.
 
-The examples assume this repository is at `$HOME/box64`. Adjust the helper paths if you put it elsewhere, and keep the checkout at that location while these launch options refer to it. Steam client updates do not overwrite these scripts in the Box64 checkout.
+**Launch without helper scripts:** the following commands use `/usr/bin/env` at the game's debugger hook to remove `LD_PRELOAD` and `BOX64_LD_PRELOAD` immediately before launching the game. They do not depend on this source checkout. They remove **all** entries from both preload lists, so use this form when you do not need any other preloaded libraries. The command expansion was checked with copies of the installed game launchers and a test executable; playing the games remains the final check of this alternative.
 
 **Counter-Strike 2:**
 
 ```bash
-BOX64_DYNAREC_STRONGMEM=4 BOX64_DYNAREC_NOHOSTEXT=uscat GAME_DEBUGGER="$HOME/box64/tests/cs2_core_launch.sh" %command%
+BOX64_DYNAREC_STRONGMEM=4 BOX64_DYNAREC_NOHOSTEXT=uscat GAME_DEBUGGER="/usr/bin/env -u LD_PRELOAD -u BOX64_LD_PRELOAD /usr/local/bin/box64" %command%
 ```
 
-[`tests/cs2_core_launch.sh`](tests/cs2_core_launch.sh) launches the installed `/usr/local/bin/box64`. It keeps its historical filename so existing launch options continue to work. It does not raise core-dump limits, enable JIT profiling, create diagnostic files, or select an old diagnostic build. The old `build/cs2-profile/capture-jit-next` marker is no longer used. Normal Steam logging and any externally configured diagnostics retain their own settings.
+This invokes the installed `/usr/local/bin/box64` through CS2's `GAME_DEBUGGER` hook. It does not enable debugging, core dumps, or JIT profiling.
 
 **Counter-Strike 1.6:**
 
 ```bash
-BOX64_DYNAREC_STRONGMEM=3 BOX64_DYNAREC_NOHOSTEXT=uscat DEBUGGER="$HOME/box64/tests/steam_no_overlay.sh" %command%
+BOX64_DYNAREC_STRONGMEM=3 BOX64_DYNAREC_NOHOSTEXT=uscat DEBUGGER="/usr/bin/env -u LD_PRELOAD -u BOX64_LD_PRELOAD" %command%
 ```
 
-[`tests/steam_no_overlay.sh`](tests/steam_no_overlay.sh) filters the overlay preload and executes the game's original command. GoldSrc uses `DEBUGGER`; CS2 uses `GAME_DEBUGGER`. This preserves the existing CS 1.6 launch path through binfmt and the installed Box64.
+GoldSrc uses `DEBUGGER`; CS2 uses `GAME_DEBUGGER`. The CS 1.6 command preserves its normal launch through binfmt and the installed Box64. Keep the memory-ordering options scoped to these games.
 
-These are the launch options tested on our GB10 system. Keep the memory-ordering options scoped to these games. Updating the helper scripts does not require rebuilding or reinstalling Box64. They filter the game's environment without modifying Steam's installed libraries.
+**Selective filtering when other preloads are needed:** [`tests/cs2_core_launch.sh`](tests/cs2_core_launch.sh) and [`tests/steam_no_overlay.sh`](tests/steam_no_overlay.sh) remove only `gameoverlayrenderer.so`, preserving other preloaded libraries. They are optional external helpers, not part of the Box64 emulator or its DEB package. Pointing launch options at these source files creates a dependency on the checkout's location; any separately installed copies must be referenced at their installed paths.
+
+The CS2 helper keeps its historical filename for existing launch options, uses `/usr/local/bin/box64`, and no longer raises core-dump limits or consumes the old `build/cs2-profile/capture-jit-next` marker. Neither helper enables extra diagnostics. Normal Steam logging and externally configured diagnostics retain their own settings. Changing launch options or copying a helper does not require rebuilding Box64.
 
 ### Wine
 
